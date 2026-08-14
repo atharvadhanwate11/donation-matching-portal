@@ -1,0 +1,118 @@
+// ER diagram for donation-matching-platform (Phase 2 schema)
+// Paste this into https://dbdiagram.io to render.
+// Mirrors V2__domain_schema.sql exactly: tables, FKs, indexes, enum values.
+
+Table users {
+  id BIGINT [pk, increment]
+  email VARCHAR(255) [not null, unique]
+  name VARCHAR(255) [not null]
+  password_hash VARCHAR(255) [not null]
+  role VARCHAR(20) [not null, note: 'DONOR | ACCEPTOR | ADMIN']
+  status VARCHAR(20) [not null, default: 'ACTIVE', note: 'ACTIVE | DELETED']
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+  created_by VARCHAR(255)
+  updated_by VARCHAR(255)
+
+  Indexes {
+    (email) [unique]
+  }
+}
+
+Table donations {
+  id BIGINT [pk, increment]
+  donor_id BIGINT [not null]
+  category VARCHAR(20) [not null, note: 'FOOD | MEDICAL | CLOTHING | MONETARY | OTHER']
+  item_name VARCHAR(255) [not null]
+  condition VARCHAR(20) [not null, note: 'NEW | USED_GOOD | USED_FAIR | PERISHABLE']
+  quantity INTEGER [not null, note: '> 0']
+  allocated_quantity INTEGER [not null, default: 0, note: '0 <= allocated <= quantity; Dev2 single-writer']
+  expiry_date DATE [note: 'required when condition = PERISHABLE']
+  pickup_address VARCHAR(255)
+  pickup_city VARCHAR(100)
+  pickup_latitude double
+  pickup_longitude double
+  status VARCHAR(30) [not null, default: 'AVAILABLE', note: 'AVAILABLE | PARTIALLY_ALLOCATED | FULLY_ALLOCATED | CANCELLED | REJECTED | EXPIRED']
+  version BIGINT [not null, default: 0, note: 'optimistic lock']
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+  created_by VARCHAR(255)
+  updated_by VARCHAR(255)
+
+  Indexes {
+    (donor_id)
+    (status)
+    (category)
+  }
+}
+
+Table requests {
+  id BIGINT [pk, increment]
+  acceptor_id BIGINT [not null]
+  item_name VARCHAR(255) [not null]
+  category VARCHAR(20) [not null, note: 'FOOD | MEDICAL | CLOTHING | MONETARY | OTHER']
+  urgency VARCHAR(20) [not null, note: 'LOW | MEDIUM | CRITICAL']
+  quantity INTEGER [not null, note: '> 0']
+  allocated_quantity INTEGER [not null, default: 0, note: '0 <= allocated <= quantity; Dev2 single-writer']
+  delivery_address VARCHAR(255)
+  delivery_city VARCHAR(100)
+  delivery_latitude double
+  delivery_longitude double
+  purpose VARCHAR(1000)
+  status VARCHAR(30) [not null, default: 'OPEN', note: 'OPEN | PARTIALLY_FULFILLED | FULFILLED | CANCELLED']
+  version BIGINT [not null, default: 0, note: 'optimistic lock']
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+  created_by VARCHAR(255)
+  updated_by VARCHAR(255)
+
+  Indexes {
+    (acceptor_id)
+    (status)
+    (urgency)
+  }
+}
+
+Table matches {
+  id BIGINT [pk, increment]
+  request_id BIGINT [not null]
+  matched_by_id BIGINT [not null, note: 'admin (users.id)']
+  status VARCHAR(20) [not null, default: 'ACTIVE', note: 'ACTIVE | CLOSED']
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+  created_by VARCHAR(255)
+  updated_by VARCHAR(255)
+
+  Indexes {
+    (request_id)
+  }
+}
+
+Table allocations {
+  id BIGINT [pk, increment]
+  donation_id BIGINT [not null]
+  request_id BIGINT [not null]
+  match_id BIGINT [not null]
+  quantity INTEGER [not null, note: '> 0']
+  status VARCHAR(20) [not null, default: 'PLEDGED', note: 'PLEDGED | MATCHED | IN_TRANSIT | DELIVERED | CANCELLED']
+  version BIGINT [not null, default: 0, note: 'optimistic lock']
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+  created_by VARCHAR(255)
+  updated_by VARCHAR(255)
+
+  Indexes {
+    (donation_id)
+    (request_id)
+    (status)
+  }
+}
+
+// Relationships (1:N, all unidirectional ManyToOne)
+Ref: donations.donor_id > users.id
+Ref: requests.acceptor_id > users.id
+Ref: matches.request_id > requests.id
+Ref: matches.matched_by_id > users.id
+Ref: allocations.donation_id > donations.id
+Ref: allocations.request_id > requests.id
+Ref: allocations.match_id > matches.id
