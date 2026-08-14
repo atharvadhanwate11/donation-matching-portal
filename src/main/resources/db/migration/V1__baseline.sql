@@ -1,0 +1,3 @@
+-- Phase 1 baseline: intentionally empty.
+-- No business tables yet. Domain schema (users, donations, requests, matches, allocations)
+-- is introduced by later phases via Flyway migrations.
